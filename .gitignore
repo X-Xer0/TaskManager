@@ -1,0 +1,6 @@
+/target/
+.agent/
+.env
+.env.*
+*.pem
+*.key

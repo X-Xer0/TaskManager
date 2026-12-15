@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Task Manager
+GenericName=System Monitor
+Comment=System task manager: processes, CPU, memory, disk and network
+Exec=taskmgr
+Icon=utilities-system-monitor
+Terminal=false
+Categories=System;Monitor;
+Keywords=task;manager;process;cpu;memory;monitor;system;
+StartupWMClass=taskmgr

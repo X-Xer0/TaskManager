@@ -1,0 +1,30 @@
+- id: snapshot-json
+  name: Headless JSON snapshot of system and processes
+  entry: taskmgr --snapshot
+  driver: make drive ARGS="smoke"
+  asserts: [valid JSON, mem_total_bytes > 0, process_count >= 1, per-core list non-empty]
+  artifacts: [.agent/artifacts/smoke-snapshot.json]
+- id: single-instance-toggle
+  name: Second launch toggles the running window
+  entry: taskmgr (while running) or taskmgr --toggle
+  driver: make drive ARGS="toggle"
+  asserts: [exit 0 when an instance is running, exit 2 when none is]
+  artifacts: [.agent/app.log]
+- id: process-table-gui
+  name: Sortable process table with graphs, details, kill and priority actions
+  entry: rofi -> Task Manager, or taskmgr
+  driver: make drive ARGS="up" then make drive ARGS="shot"
+  asserts: [window appears, graphs render, row click opens details, kill requires confirmation]
+  artifacts: [.agent/artifacts/shot.png]
+- id: tray-hide
+  name: Close hides to tray, tray click restores, sampler slows while hidden
+  entry: close button or tray menu
+  driver: make drive ARGS="up"
+  asserts: [process stays alive after close, second launch restores window]
+  artifacts: [.agent/app.log]
+- id: services-startup-view
+  name: Read-only systemd services and autostart entries
+  entry: Services and Startup tabs
+  driver: make drive ARGS="smoke"
+  asserts: [tabs render rows from systemctl and autostart dirs]
+  artifacts: [.agent/artifacts/smoke-snapshot.json]
