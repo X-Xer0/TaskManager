@@ -1,87 +1,74 @@
-# TaskManager
+<h1 align="center">TaskManager</h1>
 
-A Rust system monitor built with egui for Arch Linux on Hyprland/Wayland. One
-binary (`taskmgr`), tray-resident, launched from rofi.
+<p align="center">A Rust system monitor for Linux that shows processes, CPU, memory, network, and disk use.</p>
 
-It never fakes a number: unreadable kernel counters render as `-`, never as
-zero.
+---
 
-## Features
+[Quick start](#quick-start) · [What is inside](#what-is-inside) · [Project layout](#project-layout) · [License](#license)
 
-- Live process table: CPU, memory, disk I/O, network connections, nice, state
-- System graphs: per-core CPU, memory, network, and disk rates
-- Temperature (hwmon) and battery (power_supply) when the kernel exposes them
-- Process details, priority (renice), and kill — always behind a confirmation,
-  with PID-existence rechecked before any signal (PID <= 1 refused)
-- Services and Startup tabs (read-only views of systemd/autostart entries)
-- System tray (StatusNotifierItem via `ksni`): close hides to tray, clicking
-  restores; a second launch toggles the running window
-- Theme follows the system palette (portal, then Qt/GTK fallbacks)
-- Headless JSON snapshot for scripting/diagnostics
+---
 
-## Requirements
+TaskManager, binary name `taskmgr`, is a small system monitor built with egui
+for Arch Linux on Hyprland and Wayland. It lives in the system tray and shows
+live numbers read from the Linux kernel. When a value cannot be read, it
+shows `-` rather than inventing a zero.
 
-- Linux with `/proc` and `/sys` kernel interfaces (developed on Arch + Hyprland/Wayland)
-- Rust (edition 2024) with Cargo
-- A StatusNotifierItem host (e.g. Waybar) for the tray icon
-- `grim` only if you use the `shot` driver command
+## Quick start
 
-No root is required. Data the kernel restricts (e.g. other users' process I/O)
-shows as `-` by design.
+You need Rust with Cargo (the code uses edition 2024). From the repo root:
 
-## Build and run
-
-```sh
-make setup                                   # cargo build --locked
-make dev                                     # cargo run --locked
-make verify                                  # fmt + clippy (-D warnings) + boundary checks + tests
-make install                                 # user-local install: binary + rofi .desktop
+```bash
+make setup
+make verify
+cargo run --locked -- --snapshot
 ```
 
-`make install` builds the release binary, installs it to `~/.local/bin`,
-installs `packaging/taskmgr.desktop` to your applications dir, and appends a
-Hyprland float window rule (backing up your rules file first). Launch it from
-rofi as "Task Manager".
+`make setup` builds the debug binary, `make verify` runs formatting,
+linting, boundary checks, and tests, and the last command prints one JSON
+snapshot of the system and exits, without opening a window. To use the
+window, run `make dev` instead.
 
-## CLI
+Gotcha: this is a Linux program. It reads `/proc` and `/sys`, was developed
+on Arch with Hyprland/Wayland, and needs no root access. The tray icon needs
+a StatusNotifierItem host such as Waybar. `make install` installs the release
+binary to `~/.local/bin` with a desktop entry.
+
+## What is inside
+
+- Live process table with CPU, memory, disk I/O, network connections, nice
+  value, and state, plus per-core CPU, memory, network, and disk graphs.
+- Temperature and battery readings when the kernel exposes them, and
+  read-only Services and Startup tabs based on systemd and autostart entries.
+- Process actions for changing priority and killing a process, each behind a
+  confirmation, with the process ID checked again before any signal is sent.
+- Command-line flags: `--tray-only` starts hidden in the tray, `--toggle`
+  shows or hides the running window, `--snapshot` prints one JSON snapshot
+  and exits, and `--version` and `--help` print information and exit.
+
+The code is split into [src/domain](src/domain) for pure types and parsers,
+[src/infra](src/infra) for reading the kernel and other system data,
+[src/ui](src/ui) for the egui window, and
+[src/main.rs](src/main.rs) for wiring them together. Rules and a feature map
+are in [docs/agent-rules.md](docs/agent-rules.md) and
+[docs/feature-map.yaml](docs/feature-map.yaml), and
+[tests/snapshot_cli.rs](tests/snapshot_cli.rs) tests the snapshot command.
+
+## Project layout
 
 ```
-taskmgr              Open the window (or toggle it if already running)
-taskmgr --tray-only  Start hidden in the system tray
-taskmgr --toggle     Show or hide the running instance
-taskmgr --snapshot   Print one JSON system snapshot and exit
-taskmgr --version    Print version
-taskmgr --help       Print help
+TaskManager/
+├── Cargo.toml        # package and dependencies
+├── Makefile          # setup, dev, verify, and install targets
+├── src/              # domain, infra, and ui code, plus main.rs
+├── scripts/          # verify, driver, boundary checks, installer
+├── tests/            # snapshot command test
+├── docs/             # agent rules and feature map
+└── packaging/        # desktop entry for taskmgr
 ```
 
-Example snapshot:
-
-```sh
-taskmgr --snapshot | head -c 500
-make drive ARGS="smoke"    # snapshot smoke check via the driver script
-```
-
-## Architecture
-
-Sampling runs off the UI thread; the UI only renders snapshots.
-
-- `src/domain/` — pure types, kernel parsers, rate math, formatting. std only, no file IO, no `/proc` paths.
-- `src/infra/` — kernel IO (`/proc`, hwmon, battery), theme sources, persisted state, systemd/autostart hosts, process control, tray, single-instance socket. May import domain, never egui/eframe.
-- `src/ui/` — egui rendering: graphs, table, tabs, dialogs. May import domain + infra.
-- `src/main.rs` — wiring only: CLI flags, threads, channels, eframe boot.
-- `scripts/` — verify, boundary checks, driver CLI, installer.
-- `docs/` — rule ledger, feature map.
-
-These boundaries are checked by `scripts/check-boundaries.sh` as part of
-`make verify` (domain isolation, no `unwrap()` in domain/infra, no
-`#[allow]` suppressions, warnings denied).
-
-## Persisted state
-
-Window size/visibility and UI preferences are stored tolerantly (unknown keys
-ignored, bad values clamped) under your user state directory
-(`~/.local/state/taskmgr/state.txt`). Deleting it resets UI state.
+Window size and visibility preferences are stored under
+`~/.local/state/taskmgr/state.txt`; deleting that file resets them.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+This project is under the MIT License, as stated in [LICENSE](LICENSE).
